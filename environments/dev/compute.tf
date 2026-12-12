@@ -1,3 +1,4 @@
+
 # Get the latest Amazon Linux 2023 AMI
 
 data "aws_ami" "amazon_linux" {
@@ -23,8 +24,8 @@ resource "aws_launch_template" "app" {
   instance_type = "t3.micro"
 
   iam_instance_profile {
-  name = aws_iam_instance_profile.ec2_profile.name
-}
+    name = aws_iam_instance_profile.ec2_profile.name
+  }
 
   vpc_security_group_ids = [
     aws_security_group.app.id
@@ -32,12 +33,55 @@ resource "aws_launch_template" "app" {
 
   user_data = base64encode(<<-EOF
     #!/bin/bash
+    set -e
+
+    # Update system and install Nginx
     dnf update -y
     dnf install -y nginx
+
     systemctl enable nginx
     systemctl start nginx
 
     echo "<h1>Production Ready AWS Terraform Project</h1>" > /usr/share/nginx/html/index.html
+
+    # Install CloudWatch Agent
+    dnf install -y amazon-cloudwatch-agent
+
+    # Create CloudWatch Agent configuration
+    cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWCONFIG'
+    {
+      "logs": {
+        "logs_collected": {
+          "files": {
+            "collect_list": [
+              {
+                "file_path": "/var/log/messages",
+                "log_group_name": "/aws/ec2/production-project/system",
+                "log_stream_name": "{instance_id}"
+              },
+              {
+                "file_path": "/var/log/nginx/access.log",
+                "log_group_name": "/aws/ec2/production-project/nginx",
+                "log_stream_name": "{instance_id}-access"
+              },
+              {
+                "file_path": "/var/log/nginx/error.log",
+                "log_group_name": "/aws/ec2/production-project/nginx",
+                "log_stream_name": "{instance_id}-error"
+              }
+            ]
+          }
+        }
+      }
+    }
+    CWCONFIG
+
+    # Start CloudWatch Agent
+    /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+      -a fetch-config \
+      -m ec2 \
+      -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json \
+      -s
   EOF
   )
 
@@ -48,41 +92,10 @@ resource "aws_launch_template" "app" {
       Name = "${var.project_name}-app-server"
     }
   }
+
   monitoring {
     enabled = true
   }
 }
 
-# Auto Scaling Group
 
-resource "aws_autoscaling_group" "app" {
-  name = "${var.project_name}-app-asg"
-
-  min_size         = 2
-  desired_capacity = 2
-  max_size         = 4
-
-  vpc_zone_identifier = aws_subnet.app[*].id
-
-instance_refresh {
-  strategy = "Rolling"
-
-  preferences {
-    min_healthy_percentage = 50
-  }
-
-  triggers = ["launch_template"]
-}
-  launch_template {
-    id      = aws_launch_template.app.id
-    version = "$Latest"
-  }
-
-  health_check_type = "EC2"
-
-  tag {
-    key                 = "Name"
-    value               = "${var.project_name}-app-asg-instance"
-    propagate_at_launch = true
-  }
-}

@@ -16,3 +16,13 @@ resource "aws_cloudwatch_metric_alarm" "high_cpu" {
     AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 }
+
+resource "aws_cloudwatch_log_group" "system_logs" {
+  name              = "/aws/ec2/${var.project_name}/system"
+  retention_in_days = 7
+}
+
+resource "aws_cloudwatch_log_group" "nginx_logs" {
+  name              = "/aws/ec2/${var.project_name}/nginx"
+  retention_in_days = 7
+}
