@@ -31,18 +31,28 @@ resource "aws_launch_template" "app" {
     aws_security_group.app.id
   ]
 
+
   user_data = base64encode(<<-EOF
     #!/bin/bash
     set -e
 
-    # Update system and install Nginx
+    # Update system packages
     dnf update -y
+
+    # Install Nginx
     dnf install -y nginx
 
+    # Enable and start Nginx
     systemctl enable nginx
     systemctl start nginx
 
+    # Create website homepage
     echo "<h1>Production Ready AWS Terraform Project</h1>" > /usr/share/nginx/html/index.html
+
+    # Install and start SSM Agent
+    dnf install -y amazon-ssm-agent
+    systemctl enable amazon-ssm-agent
+    systemctl start amazon-ssm-agent
 
     # Install CloudWatch Agent
     dnf install -y amazon-cloudwatch-agent
@@ -82,9 +92,9 @@ resource "aws_launch_template" "app" {
       -m ec2 \
       -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json \
       -s
+
   EOF
   )
-
   tag_specifications {
     resource_type = "instance"
 
@@ -97,5 +107,3 @@ resource "aws_launch_template" "app" {
     enabled = true
   }
 }
-
-
