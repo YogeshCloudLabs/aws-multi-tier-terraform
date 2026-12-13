@@ -110,21 +110,6 @@ The development environment includes:
 - CloudWatch log groups and CPU alarms.
 - S3 application logs bucket and separate Terraform state bucket.
 
-## 🧪 Validation
-
-| Test | Result |
-|---|---|
-| Application access through ALB | Successful |
-| HTTP response | 200 OK |
-| ALB target health | Both targets healthy |
-| EC2 public IP | Not assigned |
-| RDS public accessibility | Disabled |
-| EC2-to-RDS connectivity | Tested |
-| SSM Session Manager | Working |
-| CloudWatch log collection | Tested |
-| Auto Scaling policies | Configured |
-| Terraform validation | Passed |
-
 ## 📁 Project Structure
 
 ```text
